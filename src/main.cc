@@ -1,0 +1,10 @@
+#include "space_render.hh"
+
+int main(void) {
+  space::Renderer space_renderer;
+  
+  space_renderer.init();
+  space_renderer.render();
+
+  return 0;
+}
