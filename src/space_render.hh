@@ -42,6 +42,7 @@ struct Color {
 
 struct Body {
   Mesh mesh;
+  glm::vec3 color;
   glm::vec3 position;
   glm::vec3 velocity;
   float mass;
@@ -58,7 +59,7 @@ class Renderer {
     Renderer() {}
     int init();
     void process_input();
-    Mesh generate_sphere(float radius, Color color);
+    Mesh generate_sphere();
     void calculate_gravity(float dt);
     void render();
 };

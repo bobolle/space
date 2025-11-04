@@ -30,13 +30,13 @@ int Renderer::init() {
 
   glEnable(GL_DEPTH_TEST);
 
-  shader.init("shader/3.3.shader.vs", "shader/3.3.shader.fs");
+  shader.init("shader/basic.vs", "shader/basic.fs");
 
   return 0;
 }
 
 void Renderer::process_input() {
-  float camera_speed = static_cast<float>(2.5 * camera.delta_time);
+  float camera_speed = static_cast<float>(10 * camera.delta_time);
 
   double xpos, ypos;
   glfwGetCursorPos(window, &xpos, &ypos);
@@ -97,7 +97,7 @@ void Renderer::process_input() {
   }
 }
 
-Mesh Renderer::generate_sphere(float radius, Color color) {
+Mesh Renderer::generate_sphere(float radius) {
   Mesh mesh;
 
   std::vector<float> vertices;
@@ -128,10 +128,10 @@ Mesh Renderer::generate_sphere(float radius, Color color) {
       vertices.push_back(y);
       vertices.push_back(z);
 
-      // budget light source hack
-      vertices.push_back(color.r + ((y / radius + 1.0f) * 0.5f) / 5);
-      vertices.push_back(color.g + ((y / radius + 1.0f) * 0.5f) / 5);
-      vertices.push_back(color.b + ((y / radius + 1.0f) * 0.5f) / 5);
+      glm::vec3 normal = glm::normalize(glm::vec3(x, y, z));
+      vertices.push_back(normal.x);
+      vertices.push_back(normal.y);
+      vertices.push_back(normal.z);
     }
   }
 
@@ -209,25 +209,29 @@ void Renderer::render() {
   shader.set_mat4("projection", projection);
 
   Body planet;
-  planet.mesh = generate_sphere(0.8f, {0.05f, 0.09f, 0.12f});
+  planet.mesh = generate_sphere(0.8f);
+  planet.color = {0.05f, 0.09f, 0.12f};
   planet.position = {34.0f, 0.0f, 0.0f};
   planet.velocity = {0.0f, 0.0f, 0.5f};
   planet.mass = 300.0f;
 
   Body tiny;
-  tiny.mesh = generate_sphere(0.2f, {0.35f, 0.20f, 0.08f});
+  tiny.mesh = generate_sphere(0.2f);
+  tiny.color = {0.35f, 0.20f, 0.08f};
   tiny.position = {30.0f, 0.0f, 2.0f};
   tiny.velocity = {-0.1f, 0.0f, 0.05f};
   tiny.mass = 10.0f;
 
   Body blue;
-  blue.mesh = generate_sphere(0.6f, {0.15f, 0.28f, 0.38f});
+  blue.mesh = generate_sphere(0.6f);
+  blue.color = {0.35f, 0.48f, 0.58f};
   blue.position = {-18.0f, 2.0f, 0.0f};
   blue.velocity = {0.0f, 0.0f, -0.6f};
   blue.mass = 30.0f;
 
   Body death;
-  death.mesh = generate_sphere(3.0f, {0.45f, 0.19f, 0.12f});
+  death.mesh = generate_sphere(3.0f);
+  death.color = {0.45f, 0.19f, 0.12f};
   death.position = {0.0f, 0.0f, 0.0f};
   death.velocity = {0.0f, 0.0f, 0.0f};
   death.mass = 2000.0f;
@@ -255,9 +259,20 @@ void Renderer::render() {
     shader.set_mat4("view", view);
 
     for (auto& body : space_container) {
-      glBindVertexArray(body.mesh.VAO);
+      shader.set_vec3("objectColor", body.color);
+      shader.set_vec3("lightColor", 1.0f, 1.0f, 1.0f);
+      shader.set_vec3("lightPos", death.position);
+      shader.set_vec3("viewPos", camera.pos);
+
       glm::mat4 model = glm::translate(glm::mat4(1.0f), body.position);
+
+      if (body.mass == 2000.0f) {
+        model = glm::scale(model, glm::vec3(0.2f));
+      }
+
       shader.set_mat4("model", model);
+
+      glBindVertexArray(body.mesh.VAO);
       glDrawElements(GL_TRIANGLES, body.mesh.indices_size, GL_UNSIGNED_INT, 0);
     }
 
