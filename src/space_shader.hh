@@ -11,10 +11,10 @@
 
 namespace space {
 
-class Shader {
+class shader {
   public:
     unsigned int ID;
-    Shader() {}
+    shader() {}
 
     void init(const char* vertex_path, const char* fragment_path);
     void use();

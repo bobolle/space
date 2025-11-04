@@ -13,7 +13,7 @@
 
 namespace space {
 
-struct Camera {
+struct camera {
   glm::vec3 pos = glm::vec3(0.0f, 0.0f, 20.0f);
   glm::vec3 front = glm::vec3(0.0f, 0.0f, 0.0f);
   glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f);
@@ -29,38 +29,49 @@ struct Camera {
   float fov = 60.0f;
 };
 
-struct Mesh {
+struct mesh {
   unsigned int VBO, VAO, EBO;
   unsigned int indices_size;
 };
 
-struct Color {
+struct color {
   float r;
   float g;
   float b;
 };
 
-struct Body {
-  Mesh mesh;
+enum class body_type {
+  ROCK,
+  GAS,
+  STAR,
+  NEUTRON,
+  WHITE_D
+};
+
+struct body {
+  body_type type;
   glm::vec3 color;
   glm::vec3 position;
   glm::vec3 velocity;
   float mass;
+  float radius;
 };
 
-class Renderer {
+class renderer {
   private:
     GLFWwindow* window;
-    Shader shader;
-    Camera camera;
-    std::vector<Body> space_container;
+    shader space_shader;
+    camera space_camera;
+    std::vector<body> space_container;
+
+    mesh sphere_mesh;
 
   public:
-    Renderer() {}
+    renderer() {}
     int init();
     void process_input();
-    Mesh generate_sphere();
-    void calculate_gravity(float dt);
+    void generate_sphere();
+    void calculate_physics(float dt);
     void render();
 };
 

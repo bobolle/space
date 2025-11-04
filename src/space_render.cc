@@ -1,8 +1,17 @@
 #include "space_render.hh"
 
+unsigned int width = 1024;
+unsigned int height = 768;
+
+void framebuffer_cb(GLFWwindow* window, int w, int h) {
+  width = w;
+  height = h;
+  glViewport(0, 0, w, h);
+}
+
 namespace space {
 
-int Renderer::init() {
+int renderer::init() {
   if (!glfwInit()) {
     return -1;
   }
@@ -21,6 +30,7 @@ int Renderer::init() {
 
   glfwMakeContextCurrent(window);
   glfwSetWindowUserPointer(window, this);
+  glfwSetFramebufferSizeCallback(window, framebuffer_cb);
 
   glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
@@ -30,76 +40,78 @@ int Renderer::init() {
 
   glEnable(GL_DEPTH_TEST);
 
-  shader.init("shader/basic.vs", "shader/basic.fs");
+  space_shader.init("shader/basic.vs", "shader/basic.fs");
+  generate_sphere();
 
   return 0;
 }
 
-void Renderer::process_input() {
-  float camera_speed = static_cast<float>(10 * camera.delta_time);
+void renderer::process_input() {
+  float space_camera_speed = static_cast<float>(10 * space_camera.delta_time);
 
   double xpos, ypos;
   glfwGetCursorPos(window, &xpos, &ypos);
   xpos = static_cast<float>(xpos);
   ypos = static_cast<float>(ypos);
 
-  if (camera.first_mouse) {
-    camera.last_x = xpos;
-    camera.last_y = ypos;
-    camera.first_mouse = false;
+  if (space_camera.first_mouse) {
+    space_camera.last_x = xpos;
+    space_camera.last_y = ypos;
+    space_camera.first_mouse = false;
   }
 
-  float xoffset = xpos - camera.last_x;
-  float yoffset = ypos - camera.last_y;
+  float xoffset = xpos - space_camera.last_x;
+  float yoffset = ypos - space_camera.last_y;
 
-  camera.last_x = xpos;
-  camera.last_y = ypos;
+  space_camera.last_x = xpos;
+  space_camera.last_y = ypos;
 
   float sensitivity = 0.1f;
   xoffset *= sensitivity;
   yoffset *= sensitivity;
 
-  camera.yaw += xoffset;
-  camera.pitch -= yoffset;
+  space_camera.yaw += xoffset;
+  space_camera.pitch -= yoffset;
 
-  if (camera.pitch > 89.0f) {
-    camera.pitch = 89.0f;
+  if (space_camera.pitch > 89.0f) {
+    space_camera.pitch = 89.0f;
   }
 
-  if (camera.pitch < -89.0f) {
-    camera.pitch = -89.0f;
+  if (space_camera.pitch < -89.0f) {
+    space_camera.pitch = -89.0f;
   }
 
   glm::vec3 front;
-  front.x = cos(glm::radians(camera.yaw)) * cos(glm::radians(camera.pitch));
-  front.y = sin(glm::radians(camera.pitch));
-  front.z = sin(glm::radians(camera.yaw)) * cos(glm::radians(camera.pitch));
+  front.x = cos(glm::radians(space_camera.yaw)) * cos(glm::radians(space_camera.pitch));
+  front.y = sin(glm::radians(space_camera.pitch));
+  front.z = sin(glm::radians(space_camera.yaw)) * cos(glm::radians(space_camera.pitch));
 
-  camera.front = glm::normalize(front);
+  space_camera.front = glm::normalize(front);
 
   if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) {
-    camera.pos += camera_speed * glm::vec3(cos(glm::radians(camera.yaw)), 0.0f, sin(glm::radians(camera.yaw)));
+    space_camera.pos += space_camera_speed * glm::vec3(cos(glm::radians(space_camera.yaw)), 0.0f, sin(glm::radians(space_camera.yaw)));
   }
   if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) {
-    camera.pos -= camera_speed * glm::vec3(cos(glm::radians(camera.yaw)), 0.0f, sin(glm::radians(camera.yaw)));
+    space_camera.pos -= space_camera_speed * glm::vec3(cos(glm::radians(space_camera.yaw)), 0.0f, sin(glm::radians(space_camera.yaw)));
   }
   if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) {
-    camera.pos -= glm::normalize(glm::cross(camera.front, camera.up)) * camera_speed;
+    space_camera.pos -= glm::normalize(glm::cross(space_camera.front, space_camera.up)) * space_camera_speed;
   }
   if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) {
-    camera.pos += glm::normalize(glm::cross(camera.front, camera.up)) * camera_speed;
+    space_camera.pos += glm::normalize(glm::cross(space_camera.front, space_camera.up)) * space_camera_speed;
   }
   if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS) {
-    camera.pos += camera.up * camera_speed;
+    space_camera.pos += space_camera.up * space_camera_speed;
   }
   if (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS) {
-    camera.pos -= camera.up * camera_speed;
+    space_camera.pos -= space_camera.up * space_camera_speed;
   }
 }
 
-Mesh Renderer::generate_sphere(float radius) {
-  Mesh mesh;
+void renderer::generate_sphere() {
+  mesh mesh;
 
+  float radius = 1.0f;
   std::vector<float> vertices;
   std::vector<unsigned int> indices;
 
@@ -174,10 +186,10 @@ Mesh Renderer::generate_sphere(float radius) {
   glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(3 * sizeof(float)));
   glEnableVertexAttribArray(1);
 
-  return mesh;
+  sphere_mesh = mesh;
 }
 
-void Renderer::calculate_gravity(float dt) {
+void renderer::calculate_physics(float dt) {
   const float G = 6.67430e-3f;
 
   for (unsigned int i = 0; i < space_container.size(); ++i) {
@@ -185,6 +197,10 @@ void Renderer::calculate_gravity(float dt) {
       glm::vec3 direction = space_container[j].position - space_container[i].position;
       float distance = glm::length(direction);
       if (distance < 0.001f) continue;
+
+      if (distance < space_container[i].radius + space_container[j].radius) {
+
+      }
 
       glm::vec3 force_direction = glm::normalize(direction);
       float force = G * (space_container[i].mass * space_container[j].mass) / (distance * distance);
@@ -201,79 +217,90 @@ void Renderer::calculate_gravity(float dt) {
   }
 }
 
-void Renderer::render() {
-  glViewport(0, 0, 1024, 768);
+void renderer::render() {
+  space_shader.use();
+  glm::mat4 projection = glm::perspective(glm::radians(space_camera.fov), (float)width / (float)height, 0.1f, 200.0f);
+  space_shader.set_mat4("projection", projection);
 
-  shader.use();
-  glm::mat4 projection = glm::perspective(glm::radians(camera.fov), (float)800 / (float)600, 0.1f, 100.0f);
-  shader.set_mat4("projection", projection);
+  //float rock_scale =    pow(body.mass, 1.0f / 3.7f);
+  //float star_scale =    pow(body.mass, 0.8f);
+  //float gas_scale =     pow(body.mass, 0.2f);
+  //float white_scale =   pow(body.mass, -1.0f / 3.0f);
+  //float neutron_scale = 0.00002f;
+  //float default_scale = pow(body.mass, 1.0f / 3.0f);
 
-  Body planet;
-  planet.mesh = generate_sphere(0.8f);
+  body planet;
+  planet.type = body_type::ROCK;
   planet.color = {0.05f, 0.09f, 0.12f};
-  planet.position = {34.0f, 0.0f, 0.0f};
+  planet.position = {50.0f, 0.0f, 0.0f};
   planet.velocity = {0.0f, 0.0f, 0.5f};
   planet.mass = 300.0f;
+  planet.radius = pow(planet.mass, 1.0f / 3.7f);
 
-  Body tiny;
-  tiny.mesh = generate_sphere(0.2f);
+  body tiny;
+  tiny.type = body_type::ROCK;
   tiny.color = {0.35f, 0.20f, 0.08f};
   tiny.position = {30.0f, 0.0f, 2.0f};
   tiny.velocity = {-0.1f, 0.0f, 0.05f};
   tiny.mass = 10.0f;
+  tiny.radius = pow(tiny.mass, 1.0f / 3.7f);
 
-  Body blue;
-  blue.mesh = generate_sphere(0.6f);
+  body blue;
+  blue.type = body_type::GAS;
   blue.color = {0.35f, 0.48f, 0.58f};
   blue.position = {-18.0f, 2.0f, 0.0f};
-  blue.velocity = {0.0f, 0.0f, -0.6f};
+  blue.velocity = {5.0f, 0.0f, -0.6f};
   blue.mass = 30.0f;
+  blue.radius = pow(blue.mass, 1.0f / 3.7f);
 
-  Body death;
-  death.mesh = generate_sphere(3.0f);
+  body death;
+  death.type = body_type::STAR;
   death.color = {0.45f, 0.19f, 0.12f};
   death.position = {0.0f, 0.0f, 0.0f};
   death.velocity = {0.0f, 0.0f, 0.0f};
   death.mass = 2000.0f;
+  death.radius = pow(death.mass, 1.0f / 3.7f);
 
   space_container.push_back(planet);
   space_container.push_back(tiny);
   space_container.push_back(blue);
   space_container.push_back(death);
 
+
   while (!glfwWindowShouldClose(window)) {
     float current_frame = static_cast<float>(glfwGetTime());
-    camera.delta_time = current_frame - camera.last_frame;
-    camera.last_frame = current_frame;
+    space_camera.delta_time = current_frame - space_camera.last_frame;
+    space_camera.last_frame = current_frame;
 
     process_input();
 
-    calculate_gravity(camera.delta_time);
+    calculate_physics(space_camera.delta_time);
 
     glClearColor(0.00f, 0.00f, 0.00f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-    shader.use();
+    space_shader.use();
 
-    glm::mat4 view = glm::lookAt(camera.pos, camera.pos + camera.front, camera.up);
-    shader.set_mat4("view", view);
+    glm::mat4 projection = glm::perspective(glm::radians(space_camera.fov), (float)width / (float)height, 0.1f, 200.0f);
+    space_shader.set_mat4("projection", projection);
+
+    glm::mat4 view = glm::lookAt(space_camera.pos, space_camera.pos + space_camera.front, space_camera.up);
+    space_shader.set_mat4("view", view);
 
     for (auto& body : space_container) {
-      shader.set_vec3("objectColor", body.color);
-      shader.set_vec3("lightColor", 1.0f, 1.0f, 1.0f);
-      shader.set_vec3("lightPos", death.position);
-      shader.set_vec3("viewPos", camera.pos);
+      space_shader.set_vec3("objectColor", body.color);
+      space_shader.set_vec3("lightColor", 1.0f, 1.0f, 1.0f);
+      space_shader.set_vec3("lightPos", (death.position + glm::vec3(0.0f, 15.0f, 0.0f)));
+      space_shader.set_vec3("viewPos", space_camera.pos);
 
       glm::mat4 model = glm::translate(glm::mat4(1.0f), body.position);
 
-      if (body.mass == 2000.0f) {
-        model = glm::scale(model, glm::vec3(0.2f));
-      }
+      model = glm::scale(model, glm::vec3(body.radius));
 
-      shader.set_mat4("model", model);
+      space_shader.set_mat4("model", model);
 
-      glBindVertexArray(body.mesh.VAO);
-      glDrawElements(GL_TRIANGLES, body.mesh.indices_size, GL_UNSIGNED_INT, 0);
+      glBindVertexArray(sphere_mesh.VAO);
+      glDrawElements(GL_TRIANGLES, sphere_mesh.indices_size, GL_UNSIGNED_INT, 0);
     }
 
     glfwSwapBuffers(window);
@@ -281,9 +308,9 @@ void Renderer::render() {
   }
 
   for (auto& body : space_container) {
-    glDeleteVertexArrays(1, &body.mesh.VAO);
-    glDeleteBuffers(1, &body.mesh.VBO);
-    glDeleteBuffers(1, &body.mesh.EBO);
+    glDeleteVertexArrays(1, &sphere_mesh.VAO);
+    glDeleteBuffers(1, &sphere_mesh.VBO);
+    glDeleteBuffers(1, &sphere_mesh.EBO);
   }
 
   glfwDestroyWindow(window);
