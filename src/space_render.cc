@@ -41,7 +41,7 @@ int renderer::init() {
   glEnable(GL_DEPTH_TEST);
 
   space_shader.init("shader/basic.vs", "shader/basic.fs");
-  generate_sphere();
+  generate_sphere_mesh();
 
   return 0;
 }
@@ -108,7 +108,7 @@ void renderer::process_input() {
   }
 }
 
-void renderer::generate_sphere() {
+void renderer::generate_sphere_mesh() {
   mesh mesh;
 
   float radius = 1.0f;
@@ -118,13 +118,8 @@ void renderer::generate_sphere() {
   unsigned int sector_count;
   unsigned int stack_count;
 
-  if (radius < 0.5f) {
-    sector_count = 22;
-    stack_count  = 10;
-  } else {
-    sector_count = 36;
-    stack_count  = 18;
-  }
+  sector_count = 18;
+  stack_count  = 12;
 
   for (unsigned int i = 0; i <= stack_count; ++i) {
     float stack_angle = glm::pi<float>() / 2 - i * glm::pi<float>() / stack_count;
@@ -140,10 +135,9 @@ void renderer::generate_sphere() {
       vertices.push_back(y);
       vertices.push_back(z);
 
-      glm::vec3 normal = glm::normalize(glm::vec3(x, y, z));
-      vertices.push_back(normal.x);
-      vertices.push_back(normal.y);
-      vertices.push_back(normal.z);
+      vertices.push_back((y / 8) + 0.5f);
+      vertices.push_back((y / 8) + 0.5f);
+      vertices.push_back((y / 8) + 0.5f);
     }
   }
 
@@ -192,15 +186,13 @@ void renderer::generate_sphere() {
 void renderer::calculate_physics(float dt) {
   const float G = 6.67430e-3f;
 
+  auto& black_hole = space_container[0];
+
   for (unsigned int i = 0; i < space_container.size(); ++i) {
     for (unsigned int j = i + 1; j < space_container.size(); ++j) {
       glm::vec3 direction = space_container[j].position - space_container[i].position;
       float distance = glm::length(direction);
-      if (distance < 0.001f) continue;
-
-      if (distance < space_container[i].radius + space_container[j].radius) {
-
-      }
+      if (distance < space_container[i].radius + space_container[j].radius) continue;
 
       glm::vec3 force_direction = glm::normalize(direction);
       float force = G * (space_container[i].mass * space_container[j].mass) / (distance * distance);
@@ -229,43 +221,38 @@ void renderer::render() {
   //float neutron_scale = 0.00002f;
   //float default_scale = pow(body.mass, 1.0f / 3.0f);
 
-  body planet;
-  planet.type = body_type::ROCK;
-  planet.color = {0.05f, 0.09f, 0.12f};
-  planet.position = {50.0f, 0.0f, 0.0f};
-  planet.velocity = {0.0f, 0.0f, 0.5f};
-  planet.mass = 300.0f;
-  planet.radius = pow(planet.mass, 1.0f / 3.7f);
-
-  body tiny;
-  tiny.type = body_type::ROCK;
-  tiny.color = {0.35f, 0.20f, 0.08f};
-  tiny.position = {30.0f, 0.0f, 2.0f};
-  tiny.velocity = {-0.1f, 0.0f, 0.05f};
-  tiny.mass = 10.0f;
-  tiny.radius = pow(tiny.mass, 1.0f / 3.7f);
-
-  body blue;
-  blue.type = body_type::GAS;
-  blue.color = {0.35f, 0.48f, 0.58f};
-  blue.position = {-18.0f, 2.0f, 0.0f};
-  blue.velocity = {5.0f, 0.0f, -0.6f};
-  blue.mass = 30.0f;
-  blue.radius = pow(blue.mass, 1.0f / 3.7f);
-
   body death;
   death.type = body_type::STAR;
-  death.color = {0.45f, 0.19f, 0.12f};
+  death.color = {0.0f, 0.0f, 0.0f};
   death.position = {0.0f, 0.0f, 0.0f};
   death.velocity = {0.0f, 0.0f, 0.0f};
-  death.mass = 2000.0f;
-  death.radius = pow(death.mass, 1.0f / 3.7f);
+  death.mass = 200000.0f;
+  death.radius = 4.0f;
 
-  space_container.push_back(planet);
-  space_container.push_back(tiny);
-  space_container.push_back(blue);
   space_container.push_back(death);
 
+  for (int i = 0; i < 30; i++) {
+    float x = (rand() % 50) - 25.0f;
+    float y = (rand() % 50) - 25.0f;
+    float z = (rand() % 50) - 25.0f;
+
+    float v_x = (rand() % 10) - 5;
+    float v_y = (rand() % 10) - 5;
+    float v_z = (rand() % 10) - 5;
+
+    float c_x = 0.6f + (rand() / (float)RAND_MAX) * (0.8f - 0.6f);
+    float c_y = 0.3f + (rand() / (float)RAND_MAX) * (0.5f - 0.3f);
+    float c_z = 0.1f + (rand() / (float)RAND_MAX) * (0.3f - 0.1f);
+
+    body particle;
+    particle.type = body_type::STAR;
+    particle.color = {c_x, c_y, c_z};
+    particle.position = {x, y, z};
+    particle.velocity = {v_x, v_y, v_z};
+    particle.mass = 1000.0f;
+    particle.radius = 1.1f;
+    space_container.push_back(particle);
+  }
 
   while (!glfwWindowShouldClose(window)) {
     float current_frame = static_cast<float>(glfwGetTime());
@@ -288,16 +275,10 @@ void renderer::render() {
     space_shader.set_mat4("view", view);
 
     for (auto& body : space_container) {
-      space_shader.set_vec3("objectColor", body.color);
-      space_shader.set_vec3("lightColor", 1.0f, 1.0f, 1.0f);
-      space_shader.set_vec3("lightPos", (death.position + glm::vec3(0.0f, 15.0f, 0.0f)));
-      space_shader.set_vec3("viewPos", space_camera.pos);
-
       glm::mat4 model = glm::translate(glm::mat4(1.0f), body.position);
-
       model = glm::scale(model, glm::vec3(body.radius));
-
       space_shader.set_mat4("model", model);
+      space_shader.set_vec3("objectColor", body.color);
 
       glBindVertexArray(sphere_mesh.VAO);
       glDrawElements(GL_TRIANGLES, sphere_mesh.indices_size, GL_UNSIGNED_INT, 0);

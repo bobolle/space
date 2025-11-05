@@ -70,7 +70,7 @@ class renderer {
     renderer() {}
     int init();
     void process_input();
-    void generate_sphere();
+    void generate_sphere_mesh();
     void calculate_physics(float dt);
     void render();
 };
